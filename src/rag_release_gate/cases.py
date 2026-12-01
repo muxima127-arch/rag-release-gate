@@ -24,6 +24,15 @@ class Case:
     must_cite: tuple[str, ...] = ()
 
 
+def _id_list(where: str, raw: dict[str, Any], key: str) -> tuple[str, ...]:
+    value = raw.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise ValueError(f"{where}: '{key}' must be a list of document ids")
+    if len(set(value)) != len(value):
+        raise ValueError(f"{where}: '{key}' has duplicate ids")
+    return tuple(value)
+
+
 def _parse(line_no: int, raw: dict[str, Any]) -> Case:
     where = f"line {line_no}"
     for key in ("id", "type", "question"):
@@ -32,8 +41,8 @@ def _parse(line_no: int, raw: dict[str, Any]) -> Case:
     kind = raw["type"]
     if kind not in KINDS:
         raise ValueError(f"{where}: unknown type '{kind}', expected one of {', '.join(KINDS)}")
-    expected = tuple(raw.get("expected_sources", []))
-    cite = tuple(raw.get("must_cite", []))
+    expected = _id_list(where, raw, "expected_sources")
+    cite = _id_list(where, raw, "must_cite")
     if kind == ANSWERABLE and not expected:
         raise ValueError(f"{where}: answerable case needs 'expected_sources'")
     if kind == CITATION and not cite:

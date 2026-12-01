@@ -45,7 +45,23 @@ def evaluate_case(assistant: Assistant, case: Case) -> CaseResult:
     return CaseResult(case.id, case.kind, ok, reason, retrieved, ans.citations, ans.abstained)
 
 
+def validate_cases(assistant: Assistant, cases: list[Case]) -> None:
+    """Reject cases that reference unknown documents or can never pass."""
+    known = {d.id for d in assistant.retriever.docs}
+    limit = assistant.config.max_citations
+    for c in cases:
+        unknown = [s for s in (*c.expected_sources, *c.must_cite) if s not in known]
+        if unknown:
+            raise ValueError(f"case {c.id}: unknown document ids {unknown}")
+        if len(c.must_cite) > limit:
+            raise ValueError(
+                f"case {c.id}: must_cite lists {len(c.must_cite)} documents but the "
+                f"assistant cites at most {limit}, so it could never pass"
+            )
+
+
 def evaluate(assistant: Assistant, cases: list[Case]) -> list[CaseResult]:
+    validate_cases(assistant, cases)
     return [evaluate_case(assistant, c) for c in cases]
 
 
@@ -69,5 +85,29 @@ def results_to_json(engine: str, results: list[CaseResult]) -> dict[str, Any]:
     }
 
 
-def results_from_json(data: dict[str, Any]) -> list[CaseResult]:
-    return [CaseResult(**c) for c in data["cases"]]
+_RESULT_FIELDS = {
+    "id": str,
+    "kind": str,
+    "passed": bool,
+    "reason": str,
+    "retrieved": list,
+    "citations": list,
+    "abstained": bool,
+}
+
+
+def results_from_json(data: Any) -> list[CaseResult]:
+    """Rebuild results from a saved JSON file. Any malformed shape raises ValueError."""
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError("saved results must be an object with a 'cases' list")
+    out: list[CaseResult] = []
+    for n, c in enumerate(data["cases"]):
+        if not isinstance(c, dict):
+            raise ValueError(f"saved results: case #{n} is not an object")
+        bad = [k for k, t in _RESULT_FIELDS.items() if not isinstance(c.get(k), t)]
+        if bad:
+            raise ValueError(f"saved results: case #{n} has missing or invalid fields {bad}")
+        if set(c) - set(_RESULT_FIELDS):
+            raise ValueError(f"saved results: case #{n} has unknown fields")
+        out.append(CaseResult(**c))
+    return out

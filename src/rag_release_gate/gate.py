@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .cases import KINDS
 from .evaluate import CaseResult, pass_rates
 
 
@@ -29,13 +30,22 @@ def load_gate_config(path: Path) -> GateConfig:
     if unknown:
         raise ValueError(f"unknown gate config keys: {sorted(unknown)}")
     default = GateConfig()
-    return GateConfig(
-        min_pass_rate={
-            k: float(v) for k, v in raw.get("min_pass_rate", default.min_pass_rate).items()
-        },
-        max_drop=float(raw.get("max_drop", default.max_drop)),
-        max_regressions=int(raw.get("max_regressions", default.max_regressions)),
-    )
+    floors = raw.get("min_pass_rate", default.min_pass_rate)
+    if not isinstance(floors, dict):
+        raise ValueError("min_pass_rate must be an object")
+    valid_keys = {*KINDS, "overall"}
+    unknown_floors = set(floors) - valid_keys
+    if unknown_floors:
+        raise ValueError(
+            f"unknown min_pass_rate keys: {sorted(unknown_floors)} (valid: {sorted(valid_keys)})"
+        )
+    try:
+        parsed_floors = {k: float(v) for k, v in floors.items()}
+        max_drop = float(raw.get("max_drop", default.max_drop))
+        max_regressions = int(raw.get("max_regressions", default.max_regressions))
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"gate config has a non-numeric value ({e})") from e
+    return GateConfig(parsed_floors, max_drop, max_regressions)
 
 
 @dataclass(frozen=True)

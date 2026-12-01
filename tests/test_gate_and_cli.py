@@ -124,3 +124,88 @@ def test_cli_saved_baseline_roundtrip(tmp_path, capsys):
 def test_cli_bad_input_exits_2(capsys, tmp_path):
     assert main(["run", "--docs", str(tmp_path / "nope"), "--cases", CASES]) == 2
     assert "error:" in capsys.readouterr().err
+
+
+# --- regression tests for the review findings ---
+
+
+def _gate_args(*extra):
+    return ["gate", "--docs", DOCS, "--cases", CASES, "--candidate", "tfidf", *extra]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"engine": "x", "cases": [{"id": "a01"}]}',  # incomplete case record
+        '{"engine": "x"}',  # no cases list
+        "[1, 2]",  # not an object
+        "not json at all",
+        '{"engine": "x", "cases": [3]}',
+        '{"engine": "x", "cases": [{"id": "a01", "kind": "answerable", "passed": "yes",'
+        ' "reason": "r", "retrieved": [], "citations": [], "abstained": false}]}',
+    ],
+)
+def test_cli_malformed_baseline_file_exits_2_not_1(tmp_path, capsys, content):
+    bad = tmp_path / "b.json"
+    bad.write_text(content, encoding="utf-8")
+    assert main(_gate_args("--baseline-file", str(bad))) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_cli_missing_baseline_file_exits_2(tmp_path):
+    assert main(_gate_args("--baseline-file", str(tmp_path / "missing.json"))) == 2
+
+
+def test_gate_config_rejects_unknown_floor_key(tmp_path):
+    p = tmp_path / "g.json"
+    p.write_text(json.dumps({"min_pass_rate": {"answerble": 0.99}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown min_pass_rate keys"):
+        load_gate_config(p)
+
+
+@pytest.mark.parametrize(
+    "raw", [{"min_pass_rate": 0.9}, {"max_drop": "lots"}, {"min_pass_rate": {"overall": None}}]
+)
+def test_gate_config_rejects_wrong_types(tmp_path, raw):
+    p = tmp_path / "g.json"
+    p.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_gate_config(p)
+
+
+def test_cli_bad_gate_config_exits_2(tmp_path):
+    p = tmp_path / "g.json"
+    p.write_text(json.dumps({"min_pass_rate": {"answerble": 0.99}}), encoding="utf-8")
+    assert main(_gate_args("--config", str(p))) == 2
+
+
+def test_cli_case_with_unknown_document_exits_2(tmp_path, capsys):
+    cases = tmp_path / "c.jsonl"
+    cases.write_text(
+        '{"id": "x1", "type": "answerable", "question": "How long is shipping?",'
+        ' "expected_sources": ["nope"]}\n',
+        encoding="utf-8",
+    )
+    assert main(["run", "--docs", DOCS, "--cases", str(cases)]) == 2
+    assert "unknown document ids" in capsys.readouterr().err
+
+
+def test_cli_unsatisfiable_must_cite_exits_2(tmp_path, capsys):
+    cases = tmp_path / "c.jsonl"
+    cases.write_text(
+        '{"id": "x1", "type": "citation", "question": "How long is shipping?",'
+        ' "must_cite": ["returns", "shipping", "warranty"]}\n',
+        encoding="utf-8",
+    )
+    assert main(["run", "--docs", DOCS, "--cases", str(cases)]) == 2
+    assert "could never pass" in capsys.readouterr().err
+
+
+def test_demo_has_a_multi_document_citation_case_that_passes(capsys):
+    from rag_release_gate.cases import load_cases
+
+    multi = [c for c in load_cases(DEMO / "cases.jsonl") if len(c.must_cite) >= 2]
+    assert multi, "demo needs at least one citation case with two required documents"
+    main(["run", "--docs", DOCS, "--cases", CASES])
+    out = capsys.readouterr().out
+    assert all(f"PASS  {c.id}" in out for c in multi)

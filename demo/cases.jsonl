@@ -18,10 +18,11 @@
 {"id": "u06", "type": "unanswerable", "question": "Is there a physical store in Madrid?"}
 {"id": "u07", "type": "unanswerable", "question": "Which tire pressure should I use?"}
 {"id": "u08", "type": "unanswerable", "question": "Who founded the company?"}
-# Citation: the answer must cite every listed document.
+# Citation: the answer must cite every listed document (c07 needs two).
 {"id": "c01", "type": "citation", "question": "Within how many days can an item be returned and when is the refund paid?", "must_cite": ["returns"]}
 {"id": "c02", "type": "citation", "question": "How do I make a battery warranty claim?", "must_cite": ["warranty"]}
 {"id": "c03", "type": "citation", "question": "How long does express shipping take and what does it cost?", "must_cite": ["shipping"]}
 {"id": "c04", "type": "citation", "question": "How long until an account deletion request is processed?", "must_cite": ["privacy"]}
 {"id": "c05", "type": "citation", "question": "What does the annual service include and when should I book?", "must_cite": ["service-plan"]}
 {"id": "c06", "type": "citation", "question": "Can I exchange the size and for how many days?", "must_cite": ["sizing"]}
+{"id": "c07", "type": "citation", "question": "How long does shipping take and how long to return an item?", "must_cite": ["returns", "shipping"]}

@@ -113,3 +113,45 @@ def test_load_cases_rejects_duplicates_bad_json_and_empty(tmp_path):
         load_cases(_write(tmp_path, "{nope"))
     with pytest.raises(ValueError, match="no cases"):
         load_cases(_write(tmp_path, "# only a comment"))
+
+
+def test_string_instead_of_list_in_sources_is_rejected(tmp_path):
+    p = tmp_path / "c.jsonl"
+    p.write_text(
+        json.dumps({"id": "a", "type": "answerable", "question": "q", "expected_sources": "cats"})
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="must be a list of document ids"):
+        load_cases(p)
+
+
+def test_duplicate_source_ids_are_rejected(tmp_path):
+    p = tmp_path / "c.jsonl"
+    p.write_text(
+        json.dumps({"id": "a", "type": "citation", "question": "q", "must_cite": ["x", "x"]})
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate ids"):
+        load_cases(p)
+
+
+def test_evaluate_rejects_unknown_document_id(assistant):
+    case = Case("a", "answerable", "How long do cats sleep?", expected_sources=("ghost",))
+    with pytest.raises(ValueError, match="unknown document ids"):
+        evaluate(assistant, [case])
+
+
+def test_evaluate_rejects_must_cite_above_max_citations(assistant):
+    case = Case("c", "citation", "q", must_cite=("cats", "dogs", "birds"))
+    with pytest.raises(ValueError, match="could never pass"):
+        evaluate(assistant, [case])
+
+
+def test_two_document_citation_case_can_pass(docs):
+    a = Assistant(build_engine("bm25", docs))
+    case = Case(
+        "c", "citation", "Do cats and dogs need walks and sleep?", must_cite=("cats", "dogs")
+    )
+    assert evaluate(a, [case])[0].passed

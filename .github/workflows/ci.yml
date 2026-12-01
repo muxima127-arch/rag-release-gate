@@ -34,6 +34,7 @@ jobs:
       - name: "Degraded candidate: gate must block (exit code 1)"
         run: |
           set +e
-          uv run rrg gate --docs demo/docs --cases demo/cases.jsonl --candidate head_only --config demo/gate.json
-          code=$?
-          test "$code" -eq 1
+          uv run rrg gate --docs demo/docs --cases demo/cases.jsonl --candidate head_only --config demo/gate.json | tee gate.out
+          code=${PIPESTATUS[0]}
+          # exit 1 alone is not enough: a crash also exits 1, so require the report too
+          test "$code" -eq 1 && grep -q "DECISION: BLOCKED" gate.out
