@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: "Install dependencies (locked)"
+        run: uv sync --locked --python ${{ matrix.python-version }}
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Typecheck
+        run: uv run mypy
+      - name: Tests
+        run: uv run pytest -q
+
+  gate-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: "Healthy candidate: gate must pass"
+        run: uv run rrg gate --docs demo/docs --cases demo/cases.jsonl --candidate tfidf --config demo/gate.json
+      - name: "Degraded candidate: gate must block (exit code 1)"
+        run: |
+          set +e
+          uv run rrg gate --docs demo/docs --cases demo/cases.jsonl --candidate head_only --config demo/gate.json
+          code=$?
+          test "$code" -eq 1
