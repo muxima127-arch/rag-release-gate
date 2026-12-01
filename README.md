@@ -36,7 +36,7 @@ Cases live in a JSONL file, one object per line (`#` lines are comments). See `d
 
 ## Reproducible example (synthetic data)
 
-`demo/docs/` has 10 invented support documents for a fictional bike shop ("Acme Cycles"). `demo/cases.jsonl` has 24 cases: 10 answerable, 8 unanswerable, 6 citation. `demo/gate.json` holds the thresholds: pass rate floors per type (0.80, overall 0.85), a maximum drop of 0.05 versus the baseline, and zero tolerated regressed cases.
+`demo/docs/` has 10 invented support documents for a fictional bike shop ("Acme Cycles"). `demo/cases.jsonl` has 25 cases: 10 answerable, 8 unanswerable, 7 citation (c07 must cite two documents). `demo/gate.json` holds the thresholds: pass rate floors per type (0.80, overall 0.85), a maximum drop of 0.05 versus the baseline, and zero tolerated regressed cases.
 
 Baseline run with BM25:
 
@@ -71,6 +71,7 @@ PASS  c03    citation      all required citations present
 PASS  c04    citation      all required citations present
 PASS  c05    citation      all required citations present
 PASS  c06    citation      all required citations present
+PASS  c07    citation      all required citations present
 
 answerable=0.90  unanswerable=1.00  citation=1.00  overall=0.96
 exit=0
@@ -116,10 +117,10 @@ Release gate: baseline=bm25 candidate=head_only
 type            baseline  candidate   delta
 answerable          0.90       0.60   -0.30
 unanswerable        1.00       1.00   +0.00
-citation            1.00       0.17   -0.83
-overall             0.96       0.62   -0.33
+citation            1.00       0.14   -0.86
+overall             0.96       0.60   -0.36
 
-Regressed cases (8):
+Regressed cases (9):
   a05 [answerable] abstained on an answerable question
   a06 [answerable] abstained on an answerable question
   a07 [answerable] abstained on an answerable question
@@ -128,17 +129,20 @@ Regressed cases (8):
   c03 [citation] abstained on an answerable question
   c04 [citation] abstained on an answerable question
   c06 [citation] abstained on an answerable question
+  c07 [citation] abstained on an answerable question
 
 DECISION: BLOCKED
   - answerable pass rate 0.60 is below the floor 0.80
-  - citation pass rate 0.17 is below the floor 0.80
-  - overall pass rate 0.62 is below the floor 0.85
+  - citation pass rate 0.14 is below the floor 0.80
+  - overall pass rate 0.60 is below the floor 0.85
   - answerable pass rate dropped 0.30 (limit 0.05)
-  - citation pass rate dropped 0.83 (limit 0.05)
-  - overall pass rate dropped 0.33 (limit 0.05)
-  - 8 regressed cases (limit 0)
+  - citation pass rate dropped 0.86 (limit 0.05)
+  - overall pass rate dropped 0.36 (limit 0.05)
+  - 9 regressed cases (limit 0)
 exit=1
 ```
+
+All regressed cases here fail the same way (the assistant abstains). The demo does not show a wrong-source or missing-citation regression; the unit tests cover those failure modes, the demo does not.
 
 Note that `unanswerable` stays at 1.00. A worse engine abstains more, so it looks perfect on questions that have no answer. This is why the three case types are measured separately and why regressions on answerable and citation cases are what blocks the change.
 
@@ -166,7 +170,7 @@ uv run rrg run --docs docs --cases cases.jsonl --engine bm25 --out out/baseline.
 uv run rrg gate --docs docs --cases cases.jsonl --baseline-file out/baseline.json --candidate tfidf
 ```
 
-Exit codes: 0 pass, 1 blocked, 2 invalid input (bad path, malformed case file, unknown config key).
+Exit codes: 0 pass, 1 blocked, 2 invalid input (bad path, malformed case file or baseline file, unknown or mistyped config key, a case that names an unknown document or lists more `must_cite` documents than the assistant cites).
 
 To gate your own retriever, subclass `Retriever` in `src/rag_release_gate/retrievers.py` and register it in `ENGINES`. There is no plugin loader yet.
 
@@ -178,13 +182,13 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-Tests are deterministic, need no network and no credentials. They cover tokenization, hand-checked BM25 idf, ranking, ties, empty corpus and empty query, abstention on no match and on partial match, each case type passing and failing, case-file validation, gate thresholds (at the limit and just over it), and the CLI exit codes for pass, block and bad input.
+Tests are deterministic, need no network and no credentials. They cover tokenization, hand-checked BM25 idf, ranking, ties, empty corpus and empty query, abstention on no match and on partial match, each case type passing and failing, case-file validation, gate thresholds (at the limit and just over it), and the CLI exit codes for pass, block and bad input (missing docs directory, malformed baseline file, bad gate config, case referencing an unknown document), and rejection of `min_pass_rate` keys that are not a case type or `overall`.
 
 Results from the last local run (macOS, Apple M2, Python 3.12.13 managed by uv, pytest 9.2.0, ruff 0.17.6):
 
 ```
-...............................................                          [100%]
-47 passed in 0.07s
+...................................................................      [100%]
+67 passed in 0.10s
 ```
 
 ## What was and was not verified
@@ -200,7 +204,7 @@ Results from the last local run (macOS, Apple M2, Python 3.12.13 managed by uv, 
 - The "assistant" is extractive: it picks the best sentence from the cited documents. It tests retrieval, citation and abstention behaviour, not the wording of a generated answer.
 - Cases are authored by hand against the corpus. The demo cases were written for the demo documents and are not a benchmark of anything.
 - `HeadOnly` is a synthetic regression, chosen to make the demo fail; real regressions are usually subtler.
-- Thresholds are only as good as the case set. 24 cases cannot detect small regressions.
+- Thresholds are only as good as the case set. 25 cases cannot detect small regressions.
 - Only `.md` documents, whole-document retrieval (no chunking).
 
 ## License
