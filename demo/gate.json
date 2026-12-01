@@ -1,0 +1,5 @@
+{
+  "min_pass_rate": {"answerable": 0.8, "unanswerable": 0.8, "citation": 0.8, "overall": 0.85},
+  "max_drop": 0.05,
+  "max_regressions": 0
+}

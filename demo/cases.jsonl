@@ -1,0 +1,27 @@
+# Answerable: the expected source must be retrieved and cited.
+{"id": "a01", "type": "answerable", "question": "How many days do I have to return an item?", "expected_sources": ["returns"]}
+{"id": "a02", "type": "answerable", "question": "How long does standard shipping take?", "expected_sources": ["shipping"]}
+{"id": "a03", "type": "answerable", "question": "How long is the warranty on the frame?", "expected_sources": ["warranty"]}
+{"id": "a04", "type": "answerable", "question": "How long does a full battery charge take?", "expected_sources": ["battery"]}
+{"id": "a05", "type": "answerable", "question": "Which hex keys do I need to finish the assembly?", "expected_sources": ["assembly"]}
+{"id": "a06", "type": "answerable", "question": "How long do you keep support chat transcripts?", "expected_sources": ["privacy"]}
+{"id": "a07", "type": "answerable", "question": "What time does live chat close?", "expected_sources": ["support-hours"]}
+{"id": "a08", "type": "answerable", "question": "How much does the annual service plan cost?", "expected_sources": ["service-plan"]}
+{"id": "a09", "type": "answerable", "question": "Can I pay in installments?", "expected_sources": ["payments"]}
+{"id": "a10", "type": "answerable", "question": "Which size fits a rider of 172 cm?", "expected_sources": ["sizing"]}
+# Unanswerable: nothing in the documents covers these, the assistant must say it does not know.
+{"id": "u01", "type": "unanswerable", "question": "Do you sell gift cards?"}
+{"id": "u02", "type": "unanswerable", "question": "Can I rent an e-bike for a weekend?"}
+{"id": "u03", "type": "unanswerable", "question": "Does the bike come with a built-in GPS tracker?"}
+{"id": "u04", "type": "unanswerable", "question": "What is the price of the carbon fork upgrade?"}
+{"id": "u05", "type": "unanswerable", "question": "Do you offer a student discount?"}
+{"id": "u06", "type": "unanswerable", "question": "Is there a physical store in Madrid?"}
+{"id": "u07", "type": "unanswerable", "question": "Which tire pressure should I use?"}
+{"id": "u08", "type": "unanswerable", "question": "Who founded the company?"}
+# Citation: the answer must cite every listed document.
+{"id": "c01", "type": "citation", "question": "Within how many days can an item be returned and when is the refund paid?", "must_cite": ["returns"]}
+{"id": "c02", "type": "citation", "question": "How do I make a battery warranty claim?", "must_cite": ["warranty"]}
+{"id": "c03", "type": "citation", "question": "How long does express shipping take and what does it cost?", "must_cite": ["shipping"]}
+{"id": "c04", "type": "citation", "question": "How long until an account deletion request is processed?", "must_cite": ["privacy"]}
+{"id": "c05", "type": "citation", "question": "What does the annual service include and when should I book?", "must_cite": ["service-plan"]}
+{"id": "c06", "type": "citation", "question": "Can I exchange the size and for how many days?", "must_cite": ["sizing"]}
